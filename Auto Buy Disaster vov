@@ -1,0 +1,291 @@
+-- Aoi Auto Weather v2 | Chỉ mua trong khung "Queue Disasters"
+-- Đã bỏ quét túi đồ & spam Remote bừa bãi
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+local lp = Players.LocalPlayer
+local pGui = lp:WaitForChild("PlayerGui")
+
+local function safeParent(gui)
+	local ok = pcall(function()
+		if typeof(gethui) == "function" then
+			gui.Parent = gethui()
+		else
+			gui.Parent = CoreGui
+		end
+	end)
+	if not ok or not gui.Parent then
+		gui.Parent = pGui
+	end
+end
+
+-- Dọn bản cũ
+pcall(function()
+	local roots = {pGui, CoreGui}
+	if typeof(gethui) == "function" then roots[#roots + 1] = gethui() end
+	for _, root in ipairs(roots) do
+		if root:FindFirstChild("AoiAutoWeather") then root.AoiAutoWeather:Destroy() end
+	end
+end)
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "AoiAutoWeather"
+sg.ResetOnSpawn = false
+sg.IgnoreGuiInset = true
+sg.DisplayOrder = 2147483647
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+safeParent(sg)
+
+-- Giao diện hồng dễ thương
+local C_BG   = Color3.fromRGB(255, 240, 246)
+local C_TOP  = Color3.fromRGB(255, 179, 209)
+local C_BTN  = Color3.fromRGB(255, 133, 180)
+local C_ON   = Color3.fromRGB(110, 210, 150)
+local C_CARD = Color3.fromRGB(255, 224, 236)
+local C_TEXT = Color3.fromRGB(90, 40, 60)
+
+-- Khớp chính xác tên trong bảng "Queue Disasters"
+local WEATHERS = {
+	{id = "Flash Flood", label = "🌊 Lũ lụt",    match = "flash flood"},
+	{id = "Fire",        label = "🔥 Hoả hoạn",  match = "fire"},
+	{id = "Earthquake",  label = "🌋 Động đất",  match = "earthquake"},
+	{id = "Sandstorm",   label = "🏜️ Bão cát",   match = "sandstorm"},
+	{id = "Tornado",     label = "🌪️ Lốc xoáy",  match = "tornado"},
+	{id = "Tsunami",     label = "🌊 Sóng thần", match = "tsunami"},
+}
+
+local selected = {}
+for _, w in ipairs(WEATHERS) do
+	selected[w.id] = false -- Mặc định TẮT để bạn chọn đúng cái muốn mua
+end
+
+local main = Instance.new("Frame", sg)
+main.Size = UDim2.fromOffset(268, 306)
+main.Position = UDim2.new(0.68, 0, 0.22, 0)
+main.BackgroundColor3 = C_BG
+main.BorderSizePixel = 0
+main.Active = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+local st = Instance.new("UIStroke", main)
+st.Color = C_TOP
+st.Thickness = 2
+
+local top = Instance.new("Frame", main)
+top.Size = UDim2.new(1, 0, 0, 32)
+top.BackgroundColor3 = C_TOP
+top.BorderSizePixel = 0
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel", top)
+title.Size = UDim2.new(1, -38, 1, 0)
+title.Position = UDim2.fromOffset(10, 0)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 12
+title.TextColor3 = C_TEXT
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Text = "🌦️ Aoi Auto Weather v2"
+
+local minBtn = Instance.new("TextButton", top)
+minBtn.Size = UDim2.fromOffset(24, 24)
+minBtn.Position = UDim2.new(1, -28, 0, 4)
+minBtn.BackgroundColor3 = C_BG
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 14
+minBtn.TextColor3 = C_TEXT
+minBtn.Text = "-"
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 7)
+
+local pill = Instance.new("TextButton", sg)
+pill.Size = UDim2.fromOffset(46, 46)
+pill.Position = main.Position
+pill.BackgroundColor3 = C_TOP
+pill.Font = Enum.Font.GothamBold
+pill.TextSize = 22
+pill.Text = "🌦️"
+pill.Visible = false
+Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+Instance.new("UIStroke", pill).Color = Color3.new(1, 1, 1)
+
+local function makeDraggable(frame, handle)
+	local dragging, dragStart, startPos
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+makeDraggable(main, top)
+makeDraggable(pill, pill)
+
+minBtn.MouseButton1Click:Connect(function()
+	pill.Position = main.Position
+	main.Visible = false
+	pill.Visible = true
+end)
+pill.MouseButton1Click:Connect(function()
+	main.Position = pill.Position
+	pill.Visible = false
+	main.Visible = true
+end)
+
+local body = Instance.new("Frame", main)
+body.Size = UDim2.new(1, -16, 1, -40)
+body.Position = UDim2.fromOffset(8, 36)
+body.BackgroundTransparency = 1
+
+local status = Instance.new("TextLabel", body)
+status.Size = UDim2.new(1, 0, 0, 22)
+status.BackgroundTransparency = 1
+status.Font = Enum.Font.GothamMedium
+status.TextSize = 11
+status.TextColor3 = C_TEXT
+status.TextTruncate = Enum.TextTruncate.AtEnd
+status.Text = "Mở bảng Queue Disasters rồi bấm!"
+
+local grid = Instance.new("Frame", body)
+grid.Size = UDim2.new(1, 0, 0, 146)
+grid.Position = UDim2.fromOffset(0, 26)
+grid.BackgroundTransparency = 1
+local gl = Instance.new("UIGridLayout", grid)
+gl.CellSize = UDim2.fromOffset(122, 44)
+gl.CellPadding = UDim2.fromOffset(8, 6)
+
+-- Tìm đúng khung "Queue Disasters" trong PlayerGui
+local function getQueueShopFrame()
+	for _, d in ipairs(pGui:GetDescendants()) do
+		if d:IsA("TextLabel") and string.lower(d.Text):find("queue disasters", 1, true) then
+			-- Lên 1-2 cấp cha để lấy cả khung chứa danh sách thời tiết
+			local parent = d.Parent
+			if parent and parent:FindFirstChildWhichIsA("ScrollingFrame", true) then
+				return parent
+			elseif parent and parent.Parent then
+				return parent.Parent
+			end
+		end
+	end
+	return nil
+end
+
+-- Chỉ tìm và bấm nút mua bên trong khung Queue Disasters
+local function clickWeatherInShop(w)
+	local shop = getQueueShopFrame()
+	if not shop then
+		status.Text = "Chưa mở bảng Queue Disasters!"
+		return false
+	end
+
+	-- Tìm TextLabel chứa đúng tên thời tiết (ví dụ: "Flash Flood", "Fire"...)
+	for _, lbl in ipairs(shop:GetDescendants()) do
+		if lbl:IsA("TextLabel") and string.lower(lbl.Text) == w.match then
+			-- Lấy card (khung ô vuông) chứa tên + nút giá tiền
+			local card = lbl.Parent
+			if card then
+				-- Ưu tiên bấm TextButton/ImageButton nằm bên trong card
+				local btn = card:FindFirstChildWhichIsA("TextButton", true) or card:FindFirstChildWhichIsA("ImageButton", true)
+				if btn then
+					pcall(function()
+						if typeof(firesignal) == "function" then
+							firesignal(btn.MouseButton1Click)
+							firesignal(btn.Activated)
+						end
+					end)
+					return true
+				end
+			end
+		end
+	end
+
+	status.Text = "Không thấy ô " .. w.id .. " trong shop!"
+	return false
+end
+
+-- Tạo 6 nút chọn thời tiết
+for _, w in ipairs(WEATHERS) do
+	local btn = Instance.new("TextButton", grid)
+	btn.BackgroundColor3 = C_CARD
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.TextColor3 = C_TEXT
+	btn.Text = w.label .. "\n[TẮT]"
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local s = Instance.new("UIStroke", btn)
+	s.Color = C_TOP
+	s.Thickness = 1.2
+
+	btn.MouseButton1Click:Connect(function()
+		selected[w.id] = not selected[w.id]
+		local on = selected[w.id]
+		btn.BackgroundColor3 = on and C_ON or C_CARD
+		btn.Text = w.label .. (on and "\n[BẬT]" or "\n[TẮT]")
+	end)
+end
+
+local function mkAction(text, yPos, color)
+	local b = Instance.new("TextButton", body)
+	b.Size = UDim2.new(1, 0, 0, 32)
+	b.Position = UDim2.fromOffset(0, yPos)
+	b.BackgroundColor3 = color or C_BTN
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 12
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Text = text
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+	return b
+end
+
+local autoOn = false
+local autoBtn = mkAction("Auto Mua Trong Shop: TẮT", 180, C_BTN)
+local onceBtn = mkAction("Mua 1 Lượt (Các Mục BẬT)", 218, C_BTN)
+
+local function buySelectedOnce()
+	local count = 0
+	for _, w in ipairs(WEATHERS) do
+		if selected[w.id] then
+			if clickWeatherInShop(w) then
+				count += 1
+				status.Text = "Đã bấm mua: " .. w.id
+			end
+			task.wait(0.35)
+		end
+	end
+	if count == 0 then
+		status.Text = "Chưa bật mục nào hoặc chưa mở shop!"
+	end
+end
+
+autoBtn.MouseButton1Click:Connect(function()
+	autoOn = not autoOn
+	autoBtn.Text = autoOn and "Auto Mua Trong Shop: BẬT" or "Auto Mua Trong Shop: TẮT"
+	autoBtn.BackgroundColor3 = autoOn and C_ON or C_BTN
+end)
+
+onceBtn.MouseButton1Click:Connect(function()
+	task.spawn(buySelectedOnce)
+end)
+
+task.spawn(function()
+	while sg.Parent do
+		if autoOn then
+			buySelectedOnce()
+			task.wait(2.5)
+		else
+			task.wait(0.8)
+		end
+	end
+end)
